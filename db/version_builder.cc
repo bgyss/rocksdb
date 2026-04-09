@@ -430,12 +430,9 @@ class VersionBuilder::Rep {
   void UnrefFile(FileMetaData* f) {
     f->refs--;
     if (f->refs <= 0) {
-      if (f->table_reader_handle) {
+      if (f->fd.pinned_reader.Get() != nullptr) {
         assert(table_cache_ != nullptr);
-        // NOTE: have to release in raw cache interface to avoid using a
-        // TypedHandle for FileMetaData::table_reader_handle
-        table_cache_->get_cache().get()->Release(f->table_reader_handle);
-        f->table_reader_handle = nullptr;
+        f->fd.pinned_reader.Release(table_cache_->get_cache().get());
       }
 
       if (file_metadata_cache_res_mgr_) {
@@ -1690,7 +1687,7 @@ class VersionBuilder::Rep {
           continue;
         }
         // If the file has been opened before, just skip it.
-        if (!file_meta->table_reader_handle) {
+        if (file_meta->fd.pinned_reader.Get() == nullptr) {
           files_meta.emplace_back(file_meta, level);
           statuses.emplace_back(Status::OK());
         }
@@ -1714,18 +1711,14 @@ class VersionBuilder::Rep {
         auto* file_meta = files_meta[file_idx].first;
         int level = files_meta[file_idx].second;
         TableCache::TypedHandle* handle = nullptr;
+        TableReader* table_reader = nullptr;
         statuses[file_idx] = table_cache_->FindTable(
             read_options, file_options_,
             *(base_vstorage_->InternalComparator()), *file_meta, &handle,
-            mutable_cf_options, false /*no_io */,
+            mutable_cf_options, &table_reader, false /*no_io */,
             internal_stats->GetFileReadHist(level), false, level,
             prefetch_index_and_filter_in_cache, max_file_size_for_l0_meta_pin,
             file_meta->temperature);
-        if (handle != nullptr) {
-          file_meta->table_reader_handle = handle;
-          // Load table_reader
-          file_meta->fd.table_reader = table_cache_->get_cache().Value(handle);
-        }
       }
     });
 

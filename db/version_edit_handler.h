@@ -150,7 +150,7 @@ class VersionEditHandler : public VersionEditHandlerBase {
       : VersionEditHandler(read_only, column_families, version_set,
                            track_found_and_missing_files,
                            no_error_if_files_missing, io_tracer, read_options,
-                           /*skip_load_table_files=*/false,
+                           /*skip_load_table_files=*/true,
                            allow_incomplete_valid_version,
                            epoch_number_requirement) {}
 
