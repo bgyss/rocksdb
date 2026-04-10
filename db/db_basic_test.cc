@@ -464,6 +464,25 @@ TEST_F(DBBasicTest, LevelLimitReopen) {
   ASSERT_OK(TryReopenWithColumnFamilies({"default", "pikachu"}, options));
 }
 
+TEST_F(DBBasicTest, WritableReopenWithMultipleColumnFamiliesAndPersistedData) {
+  const std::vector<std::string> cfs = {kDefaultColumnFamilyName, "objects",
+                                        "sessions", "repos", "opheads"};
+  Options options = CurrentOptions();
+  DestroyAndReopen(options);
+  CreateAndReopenWithCF({"objects", "sessions", "repos", "opheads"}, options);
+
+  ASSERT_EQ(cfs.size(), handles_.size());
+  ASSERT_OK(Put(1, "object-key", "persistent data"));
+  ASSERT_OK(Flush(1));
+  ASSERT_EQ("persistent data", Get(1, "object-key"));
+
+  Close();
+  ReopenWithColumnFamilies(cfs, options);
+
+  ASSERT_EQ(cfs.size(), handles_.size());
+  ASSERT_EQ("persistent data", Get(1, "object-key"));
+}
+
 TEST_F(DBBasicTest, PutDeleteGet) {
   do {
     CreateAndReopenWithCF({"pikachu"}, CurrentOptions());
